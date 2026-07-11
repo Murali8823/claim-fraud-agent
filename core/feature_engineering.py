@@ -321,6 +321,7 @@ class FeatureEngineer:
         features["agent_claim_count"] = (
             df["AGENT_ID"]
             .map(agent_counts)
+            .fillna(0)
         )
         self._logger.debug("Created frequency features")
 

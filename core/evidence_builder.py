@@ -135,6 +135,15 @@ class EvidenceBuilder(Tool):
 
         return evidence_list
 
+    def _safe_int(self, val, default: int = 0) -> int:
+        """Safely convert a feature value to an integer, handling NaN and strings."""
+        if pd.isna(val):
+            return default
+        try:
+            return int(float(val))
+        except (ValueError, TypeError):
+            return default
+
     def _check_premium_ratio(self, features: pd.Series) -> str | None:
         """Check whether the claim-to-premium ratio exceeds a suspicious threshold.
 
@@ -145,6 +154,8 @@ class EvidenceBuilder(Tool):
             str | None: Evidence statement if suspicious, otherwise None.
         """
         ratio = float(features.get("claim_to_premium_ratio", 0.0))
+        if pd.isna(ratio):
+            ratio = 0.0
         if ratio > 5.0:
             return f"Claim amount exceeds premium by {ratio:.1f}x."
         return None
@@ -158,7 +169,7 @@ class EvidenceBuilder(Tool):
         Returns:
             str | None: Evidence statement if suspicious, otherwise None.
         """
-        days = int(features.get("days_loss_to_report", 0))
+        days = self._safe_int(features.get("days_loss_to_report", 0))
         if days > 30:
             return f"Delay between incident loss date and reporting date is unusually long ({days} days)."
         elif days < 0:
@@ -174,7 +185,7 @@ class EvidenceBuilder(Tool):
         Returns:
             str | None: Evidence statement if suspicious, otherwise None.
         """
-        days = int(features.get("days_policy_to_loss", 0))
+        days = self._safe_int(features.get("days_policy_to_loss", 0))
         if days < 0:
             return f"Critical anomaly: Loss occurred {abs(days)} days before the policy became effective."
         elif days < 30:
@@ -190,7 +201,7 @@ class EvidenceBuilder(Tool):
         Returns:
             str | None: Evidence statement if suspicious, otherwise None.
         """
-        count = int(features.get("vendor_claim_count", 0))
+        count = self._safe_int(features.get("vendor_claim_count", 0))
         # Threshold of 20 corresponds to approximately top 10% of frequency in training data
         if count >= 20:
             vendor_id = str(claim_row.get("VENDOR_ID", ""))
@@ -207,7 +218,7 @@ class EvidenceBuilder(Tool):
         Returns:
             str | None: Evidence statement if suspicious, otherwise None.
         """
-        count = int(features.get("agent_claim_count", 0))
+        count = self._safe_int(features.get("agent_claim_count", 0))
         # Threshold of 12 corresponds to approximately top 10% of frequency in training data
         if count >= 12:
             agent_id = str(claim_row.get("AGENT_ID", ""))
@@ -224,7 +235,7 @@ class EvidenceBuilder(Tool):
         Returns:
             str | None: Evidence statement if suspicious, otherwise None.
         """
-        hour = int(features.get("incident_hour", -1))
+        hour = self._safe_int(features.get("incident_hour", -1))
         if 0 <= hour <= 5:
             return f"Incident occurred late at night ({hour:02d}:00), which is statistically associated with higher fraud rates."
         return None

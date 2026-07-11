@@ -1,0 +1,155 @@
+=============================================================================
+PROJECT REPORT: PS079 – Agentic AI Claims Fraud Investigation Agent
+=============================================================================
+
+1. INTRODUCTION & GOAL
+----------------------
+The PS079 Claims Fraud Investigation Agent is a production-quality modular
+artificial intelligence backend and interactive interface designed to act as
+a digital claims investigator. The system loads claims datasets, executes a
+trained Machine Learning (ML) anomaly detection model, translates statistical
+outputs into investigator-friendly text evidence, evaluates composite risk
+using blended business rules, plans workflows, and leverages a Large Language
+Model (LLM) reasoning engine to generate professional investigation summaries
+and recommendations.
+
+The ultimate objective of this project is to automate the initial analysis
+and screening of insurance claims, allowing human adjusters to focus their
+attention on cases with high, verified fraud indicators.
+
+
+2. SYSTEM ARCHITECTURE & DATA FLOW
+----------------------------------
+The system is built on a strictly decoupled, single-responsibility architecture
+where each module performs one specialized task. All tools inherit from a
+common base class (Tool) and communicate via a single orchestrator (FraudAgent).
+
+The end-to-end data flow operates as follows:
+
+   [Raw Claim Transaction]
+              │
+              ▼
+   1. DataLoader (Read & Validate schema/dates)
+              │
+              ▼
+   2. FeatureEngineer (Derive 16 mathematical features)
+              │
+              ▼
+   3. Predictor (Scale & run Isolation Forest anomaly detection)
+              │
+              ▼
+   4. EvidenceBuilder (Translate numeric thresholds to text warnings)
+              │
+              ▼
+   5. RiskEngine (Blend ML scores with rule scores; categorize risk levels)
+              │
+              ▼
+   6. InvestigationPlanner (Determine workflow: Auto-Approve vs. LLM Review)
+              │
+              ▼
+   7. LLMReasoningAgent (Generate narrative & action plans via Gemini API)
+              │
+              ▼
+   8. ReportGenerator (Export findings to JSON, Markdown, or Batch summaries)
+              │
+              ▼
+   9. Dashboard / API Layer (Streamlit Dashboard & FastAPI REST API Service)
+
+
+3. COMPONENT DETAILS
+--------------------
+* core/data_loader.py:
+  Locates, reads, and validates the three core CSV datasets (insurance_data,
+  vendor_data, employee_data). It checks column existence and parses dates
+  to datetime64 format, raising DataLoadError on issues.
+
+* core/feature_engineering.py:
+  Faithfully reproduces the 16 mathematical features used during model
+  training. It computes claim-to-premium ratios, policy-to-loss timelines,
+  reporting delays, and maps categorical elements to static ordinal keys.
+
+* core/predictor.py:
+  Loads the pre-trained Isolation Forest model and StandardScaler. It scales
+  features and runs inference. Decision scores are normalized to a stable [0, 1]
+  range where 1.0 represents the highest anomaly (most suspicious).
+
+* core/evidence_builder.py:
+  Converts numeric calculations into statements (e.g. "Claim amount exceeds
+  premium by 15.2x"). It checks for date anomalies, late-night incident hours,
+  missing police reports, and high agent/vendor claims frequencies.
+
+* core/risk_engine.py:
+  Blends the ML anomaly score (weight: 0.6) and rule score (weight: 0.4). Rule
+  scoring counts standard evidence items as 0.2 and critical anomalies as 0.5.
+  Maps composite scores to Low, Medium, High, or Critical risk.
+
+* agents/investigation_planner.py:
+  Acts as the decision switch. If risk is Low (<30%), it routes to "APPROVE" and
+  bypasses the LLM. If risk is Medium/High (30%-80%), it routes to "REVIEW"
+  and requests LLM reasoning. If risk is Critical (>=80%), it routes to
+  "ESCALATE" and freezes transactions.
+
+* agents/llm_reasoning.py:
+  Implements the Gemini API client using the google-generativeai SDK. It
+  instructs Gemini (using prompt templates from agents/prompts.py) to act
+  as an expert senior fraud investigator, synthesize evidence statements,
+  and output structured narrative details without raw ML column names.
+
+* reports/report_generator.py:
+  Exports results into structured JSON, individual Markdown reports, and
+  consolidated batch summary markdown documents containing inventory tables.
+
+
+4. SYSTEM INPUTS
+----------------
+The system accepts input in three ways:
+
+* CSV Database Files (data/):
+  - insurance_data.csv: Required columns include claim details, policy dates,
+    financial values, and entity IDs (AGENT_ID, VENDOR_ID).
+  - vendor_data.csv: VENDOR_ID, VENDOR_NAME, and address columns.
+  - employee_data.csv: AGENT_ID, AGENT_NAME, DATE_OF_JOINING, and address.
+
+* Manual Form Typing (Streamlit Form):
+  Users enter details including claim amount, premium, customer name, age,
+  policy inception date, loss incident date, reporting date, incident hour,
+  severity description, and agent/vendor IDs.
+
+* REST API JSON Payload (POST /claims/investigate-payload):
+  Clients submit a raw claim dictionary containing transaction attributes, which
+  are parsed and processed in real time.
+
+
+5. EXPECTED SYSTEM OUTPUTS
+--------------------------
+For every claim analyzed, the agent generates a structured InvestigationResult:
+
+* Blended Risk Score & Level:
+  A composite percentage score (e.g. 85.50%) and a category (LOW, MEDIUM,
+  HIGH, or CRITICAL) showing the severity of the threat.
+
+* Structured Evidence Dossier:
+  Bullet points of individual flags (e.g., "Loss occurred only 10 days after
+  policy inception, indicating potential pre-existing damage.").
+
+* Detailed Investigator Narrative:
+  A professional text analysis synthesized by Gemini explaining the suspicious
+  patterns found in the case (e.g., "The claimant reported the loss late at night
+  immediately following policy inception, which correlates strongly with...").
+
+* Adjuster Recommendation:
+  Actionable advice (e.g., "Freeze claim transactions immediately. Escalate case
+  dossier to Senior Investigator and initiate SIU review protocols.").
+
+* Exported Files:
+  - Markdown report (.md): Suited for direct investigator reading.
+  - JSON dossier (.json): Ready to integrate with downstream databases.
+  - Batch report (batch_report.md): A summary report with statistics and tables.
+
+
+6. SUMMARY OF VERIFICATION
+--------------------------
+The codebase is validated by a robust 51-test suite covering every single module,
+orchestrator, and API endpoint. Unit tests run in simulated Mock LLM mode, ensuring
+fast, deterministic runs and zero dependency on live internet configurations.
+=============================================================================

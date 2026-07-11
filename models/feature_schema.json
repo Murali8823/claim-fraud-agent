@@ -1,0 +1,20 @@
+{
+    "feature_columns": [
+        "claim_to_premium_ratio",
+        "days_policy_to_loss",
+        "days_loss_to_report",
+        "vendor_claim_count",
+        "agent_claim_count",
+        "claim_amount",
+        "incident_severity",
+        "any_injury",
+        "police_report",
+        "age",
+        "tenure",
+        "family_members",
+        "incident_hour",
+        "insurance_type",
+        "risk_segmentation",
+        "employment_status"
+    ]
+}

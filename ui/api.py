@@ -106,6 +106,18 @@ class APIService:
                     if col in claim_payload and claim_payload[col] is not None:
                         claim_payload[col] = pd.to_datetime(claim_payload[col])
 
+                if "POLICE_REPORT_AVAILABLE" in claim_payload:
+                    val = claim_payload["POLICE_REPORT_AVAILABLE"]
+                    if val in ["Y", "y"]:
+                        claim_payload["POLICE_REPORT_AVAILABLE"] = 1
+                    elif val in ["N", "n"]:
+                        claim_payload["POLICE_REPORT_AVAILABLE"] = 0
+                    else:
+                        try:
+                            claim_payload["POLICE_REPORT_AVAILABLE"] = int(val)
+                        except (ValueError, TypeError):
+                            pass
+
                 claim_row = pd.Series(claim_payload)
                 result = self._agent._run_pipeline(claim_row)
                 return self._agent._report_generator.generate_json_report(result)

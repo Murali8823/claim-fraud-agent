@@ -500,7 +500,7 @@ class Dashboard:
                 "INCIDENT_HOUR_OF_THE_DAY": hour,
                 "RISK_SEGMENTATION": risk_seg,
                 "ANY_INJURY": int(injury),
-                "POLICE_REPORT_AVAILABLE": police,
+                "POLICE_REPORT_AVAILABLE": 1 if police == "Y" else 0,
                 "AGENT_ID": agent_id,
                 "VENDOR_ID": vendor_id,
                 "TXN_DATE_TIME": pd.to_datetime(datetime.now()),
